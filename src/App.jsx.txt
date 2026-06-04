@@ -1,0 +1,1106 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Activity,
+  ArrowRight,
+  CalendarDays,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock3,
+  Download,
+  Dumbbell,
+  LineChart as LineChartIcon,
+  Moon,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Save,
+  Settings,
+  Sun,
+  Trash2,
+  TriangleAlert,
+  XCircle,
+} from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  ResponsiveContainer,
+  LineChart,
+  Line,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+  Tooltip,
+} from "recharts";
+
+const STORAGE_KEYS = {
+  templates: "fbw_abc_templates_v1",
+  logs: "fbw_abc_logs_v1",
+  darkMode: "fbw_abc_darkmode_v1",
+  restSeconds: "fbw_abc_rest_seconds_v1",
+};
+
+const DEFAULT_TEMPLATES = {
+  A: [
+    { id: crypto.randomUUID(), name: "Przysiad ze sztangą", sets: 4, minReps: 6, maxReps: 8 },
+    { id: crypto.randomUUID(), name: "Wyciskanie sztangi leżąc", sets: 4, minReps: 6, maxReps: 8 },
+    { id: crypto.randomUUID(), name: "Wiosłowanie sztangą", sets: 4, minReps: 8, maxReps: 10 },
+    { id: crypto.randomUUID(), name: "Wyciskanie żołnierskie", sets: 3, minReps: 8, maxReps: 10 },
+    { id: crypto.randomUUID(), name: "Uginanie ramion ze sztangą", sets: 3, minReps: 10, maxReps: 12 },
+  ],
+  B: [
+    { id: crypto.randomUUID(), name: "Martwy ciąg klasyczny", sets: 3, minReps: 5, maxReps: 6 },
+    { id: crypto.randomUUID(), name: "Wyciskanie hantli skos dodatni", sets: 4, minReps: 8, maxReps: 10 },
+    { id: crypto.randomUUID(), name: "Ściąganie drążka do klatki", sets: 4, minReps: 8, maxReps: 12 },
+    { id: crypto.randomUUID(), name: "Wykroki z hantlami", sets: 3, minReps: 10, maxReps: 12 },
+    { id: crypto.randomUUID(), name: "Prostowanie ramion na wyciągu", sets: 3, minReps: 10, maxReps: 12 },
+  ],
+  C: [
+    { id: crypto.randomUUID(), name: "Front squat / hack squat", sets: 4, minReps: 8, maxReps: 10 },
+    { id: crypto.randomUUID(), name: "Dipy lub wyciskanie wąsko", sets: 4, minReps: 8, maxReps: 10 },
+    { id: crypto.randomUUID(), name: "Wiosłowanie na maszynie", sets: 4, minReps: 10, maxReps: 12 },
+    { id: crypto.randomUUID(), name: "Unoszenie bokiem", sets: 3, minReps: 12, maxReps: 15 },
+    { id: crypto.randomUUID(), name: "Uginanie młotkowe", sets: 3, minReps: 10, maxReps: 12 },
+  ],
+};
+
+const tabs = [
+  { id: "workout", label: "Trening", icon: Dumbbell },
+  { id: "history", label: "Historia", icon: CalendarDays },
+  { id: "charts", label: "Wykresy", icon: LineChartIcon },
+  { id: "settings", label: "Ustawienia", icon: Settings },
+];
+
+function readStorage(key, fallback) {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStorage(key, value) {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(key, JSON.stringify(value));
+}
+
+function todayKey(date = new Date()) {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+function prettyDate(dateString) {
+  return new Date(dateString).toLocaleDateString("pl-PL", {
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
+function nextWorkoutType(lastType) {
+  if (!lastType) return "A";
+  if (lastType === "A") return "B";
+  if (lastType === "B") return "C";
+  return "A";
+}
+
+function compoundJump(name) {
+  const n = name.toLowerCase();
+  const strong = [
+    "przysiad",
+    "martwy",
+    "wyciskanie",
+    "wiosłowanie",
+    "front squat",
+    "hack squat",
+    "dipy",
+    "ściąganie",
+  ];
+  return strong.some((k) => n.includes(k)) ? 5 : 2.5;
+}
+
+function getExerciseStatus(exercise) {
+  const reps = (exercise.repsDone || []).map((v) => Number(v) || 0);
+  if (!reps.length) {
+    return { type: "none", label: "Brak danych", icon: null, suggestion: null };
+  }
+  const allAtUpper = reps.every((r) => r >= exercise.maxReps && r > 0);
+  const anyBelowLower = reps.some((r) => r > 0 && r < exercise.minReps);
+  if (allAtUpper) {
+    return {
+      type: "progress",
+      label: "Progres",
+      icon: CheckCircle2,
+      suggestion: (Number(exercise.weight) || 0) + compoundJump(exercise.name),
+    };
+  }
+  if (anyBelowLower) {
+    return { type: "regress", label: "Regres", icon: XCircle, suggestion: null };
+  }
+  return { type: "stagnation", label: "Stagnacja", icon: TriangleAlert, suggestion: null };
+}
+
+function getStatusStyles(type) {
+  switch (type) {
+    case "progress":
+      return "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20";
+    case "regress":
+      return "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20";
+    case "stagnation":
+      return "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20";
+    default:
+      return "bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20";
+  }
+}
+
+function formatKg(num) {
+  const n = Number(num) || 0;
+  return Number.isInteger(n) ? `${n} kg` : `${n.toFixed(1)} kg`;
+}
+
+function calculateVolume(exercise) {
+  const weight = Number(exercise.weight) || 0;
+  return (exercise.repsDone || []).reduce((sum, reps) => sum + weight * (Number(reps) || 0), 0);
+}
+
+function createDraftFromTemplate(template, logs, dateKey) {
+  return template.map((exercise) => {
+    const last = [...logs]
+      .sort((a, b) => (a.date < b.date ? 1 : -1))
+      .flatMap((log) => log.exercises.map((ex) => ({ ...ex, date: log.date })))
+      .find((ex) => ex.name.toLowerCase() === exercise.name.toLowerCase() && ex.date !== dateKey);
+
+    return {
+      ...exercise,
+      weight: last?.weight ?? "",
+      lastWeight: last?.weight ?? "",
+      repsDone: Array.from({ length: exercise.sets }, () => ""),
+      done: Array.from({ length: exercise.sets }, () => false),
+      note: "",
+    };
+  });
+}
+
+function mergeDraftWithSaved(template, saved) {
+  return template.map((exercise) => {
+    const found = saved?.exercises?.find((ex) => ex.name.toLowerCase() === exercise.name.toLowerCase());
+    return {
+      ...exercise,
+      weight: found?.weight ?? "",
+      lastWeight: found?.lastWeight ?? "",
+      repsDone:
+        found?.repsDone?.length === exercise.sets
+          ? found.repsDone
+          : Array.from({ length: exercise.sets }, (_, i) => found?.repsDone?.[i] ?? ""),
+      done:
+        found?.done?.length === exercise.sets
+          ? found.done
+          : Array.from({ length: exercise.sets }, (_, i) => found?.done?.[i] ?? false),
+      note: found?.note ?? "",
+    };
+  });
+}
+
+function WorkoutView({
+  workoutType,
+  setWorkoutType,
+  currentRotation,
+  templates,
+  draftExercises,
+  setDraftExercises,
+  isEditingTemplates,
+  setIsEditingTemplates,
+  saveWorkout,
+  saveTemplates,
+  totalVolume,
+  timer,
+  setTimerPreset,
+  startTimer,
+  stopTimer,
+  resetTimer,
+}) {
+  const cardRefs = useRef({});
+
+  const updateExercise = (idx, patch) => {
+    setDraftExercises((prev) => prev.map((ex, i) => (i === idx ? { ...ex, ...patch } : ex)));
+  };
+
+  const updateSetValue = (exerciseIndex, setIndex, value) => {
+    setDraftExercises((prev) =>
+      prev.map((ex, i) => {
+        if (i !== exerciseIndex) return ex;
+        const repsDone = [...ex.repsDone];
+        repsDone[setIndex] = value;
+        return { ...ex, repsDone };
+      })
+    );
+  };
+
+  const toggleSetDone = (exerciseIndex, setIndex) => {
+    setDraftExercises((prev) => {
+      const next = prev.map((ex, i) => {
+        if (i !== exerciseIndex) return ex;
+        const done = [...ex.done];
+        done[setIndex] = !done[setIndex];
+        return { ...ex, done };
+      });
+
+      const current = next[exerciseIndex];
+      const finished = current.done.every(Boolean);
+      if (finished && cardRefs.current[exerciseIndex + 1]) {
+        setTimeout(() => {
+          cardRefs.current[exerciseIndex + 1]?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 120);
+      }
+      return next;
+    });
+  };
+
+  const addExercise = () => {
+    setDraftExercises((prev) => [
+      ...prev,
+      {
+        id: crypto.randomUUID(),
+        name: "Nowe ćwiczenie",
+        sets: 3,
+        minReps: 8,
+        maxReps: 10,
+        weight: "",
+        lastWeight: "",
+        repsDone: ["", "", ""],
+        done: [false, false, false],
+        note: "",
+      },
+    ]);
+  };
+
+  const removeExercise = (idx) => setDraftExercises((prev) => prev.filter((_, i) => i !== idx));
+
+  const renderExerciseCard = (exercise, idx) => {
+    const status = getExerciseStatus(exercise);
+    const StatusIcon = status.icon;
+
+    return (
+      <motion.div
+        key={`${exercise.id}-${idx}`}
+        ref={(node) => {
+          cardRefs.current[idx] = node;
+        }}
+        layout
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -12 }}
+        className="rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/70"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            {isEditingTemplates ? (
+              <input
+                value={exercise.name}
+                onChange={(e) => updateExercise(idx, { name: e.target.value })}
+                className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 outline-none transition focus:border-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+            ) : (
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">{exercise.name}</h3>
+            )}
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span className="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-slate-800">
+                {exercise.sets} serii
+              </span>
+              <span className="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-slate-800">
+                {exercise.minReps}-{exercise.maxReps} powt.
+              </span>
+              {!isEditingTemplates && (
+                <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 ${getStatusStyles(status.type)}`}>
+                  {StatusIcon ? <StatusIcon size={12} /> : <Activity size={12} />}
+                  {status.label}
+                </span>
+              )}
+            </div>
+          </div>
+          {isEditingTemplates ? (
+            <button
+              onClick={() => removeExercise(idx)}
+              className="grid h-10 w-10 place-items-center rounded-2xl bg-rose-500/10 text-rose-600 transition hover:scale-95"
+              title="Usuń ćwiczenie"
+            >
+              <Trash2 size={18} />
+            </button>
+          ) : null}
+        </div>
+
+        {isEditingTemplates ? (
+          <div className="mt-4 grid grid-cols-3 gap-3">
+            <label className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800">
+              <span className="mb-2 block text-xs text-slate-500 dark:text-slate-400">Serie</span>
+              <input
+                type="number"
+                min={1}
+                max={10}
+                value={exercise.sets}
+                onChange={(e) => {
+                  const sets = Math.max(1, Number(e.target.value) || 1);
+                  updateExercise(idx, {
+                    sets,
+                    repsDone: Array.from({ length: sets }, (_, i) => exercise.repsDone?.[i] ?? ""),
+                    done: Array.from({ length: sets }, (_, i) => exercise.done?.[i] ?? false),
+                  });
+                }}
+                className="w-full bg-transparent text-lg font-semibold text-slate-900 outline-none dark:text-white"
+              />
+            </label>
+            <label className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800">
+              <span className="mb-2 block text-xs text-slate-500 dark:text-slate-400">Min powt.</span>
+              <input
+                type="number"
+                min={1}
+                max={50}
+                value={exercise.minReps}
+                onChange={(e) => updateExercise(idx, { minReps: Math.max(1, Number(e.target.value) || 1) })}
+                className="w-full bg-transparent text-lg font-semibold text-slate-900 outline-none dark:text-white"
+              />
+            </label>
+            <label className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800">
+              <span className="mb-2 block text-xs text-slate-500 dark:text-slate-400">Max powt.</span>
+              <input
+                type="number"
+                min={1}
+                max={50}
+                value={exercise.maxReps}
+                onChange={(e) => updateExercise(idx, { maxReps: Math.max(exercise.minReps, Number(e.target.value) || exercise.minReps) })}
+                className="w-full bg-transparent text-lg font-semibold text-slate-900 outline-none dark:text-white"
+              />
+            </label>
+          </div>
+        ) : (
+          <div className="mt-4 space-y-3">
+            <div className="grid grid-cols-[1fr,auto] gap-3">
+              <label className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800">
+                <span className="mb-2 block text-xs text-slate-500 dark:text-slate-400">Ciężar (kg)</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.5"
+                  placeholder="0"
+                  value={exercise.weight}
+                  onChange={(e) => updateExercise(idx, { weight: e.target.value })}
+                  className="w-full bg-transparent text-2xl font-semibold text-slate-900 outline-none dark:text-white"
+                />
+              </label>
+              <div className="flex flex-col gap-2">
+                <button
+                  onClick={() => updateExercise(idx, { weight: exercise.lastWeight || "" })}
+                  className="rounded-2xl bg-slate-100 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  Ostatnio: {exercise.lastWeight ? formatKg(exercise.lastWeight) : "—"}
+                </button>
+                {status.type === "progress" && status.suggestion ? (
+                  <button
+                    onClick={() => updateExercise(idx, { weight: status.suggestion })}
+                    className="rounded-2xl bg-emerald-500 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:opacity-90"
+                  >
+                    Proponuj: {formatKg(status.suggestion)}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              {Array.from({ length: exercise.sets }).map((_, setIdx) => (
+                <div
+                  key={setIdx}
+                  className="grid grid-cols-[52px,1fr,48px] items-center gap-2 rounded-2xl bg-slate-50 p-2 dark:bg-slate-800"
+                >
+                  <div className="text-center text-sm font-semibold text-slate-700 dark:text-slate-200">S{setIdx + 1}</div>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    placeholder={`${exercise.minReps}-${exercise.maxReps}`}
+                    value={exercise.repsDone?.[setIdx] ?? ""}
+                    onChange={(e) => updateSetValue(idx, setIdx, e.target.value)}
+                    className="h-12 rounded-xl border border-slate-200 bg-white px-3 text-center text-lg font-semibold text-slate-900 outline-none transition focus:border-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  />
+                  <button
+                    onClick={() => toggleSetDone(idx, setIdx)}
+                    className={`grid h-12 w-12 place-items-center rounded-xl border transition ${
+                      exercise.done?.[setIdx]
+                        ? "border-emerald-500 bg-emerald-500 text-white"
+                        : "border-slate-300 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                    }`}
+                    title="Odhacz serię"
+                  >
+                    <CheckCircle2 size={18} />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-2xl bg-slate-50 p-3 text-sm dark:bg-slate-800">
+                <div className="text-xs text-slate-500 dark:text-slate-400">Objętość ćwiczenia</div>
+                <div className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">{formatKg(calculateVolume(exercise))}</div>
+              </div>
+              <div className="rounded-2xl bg-slate-50 p-3 text-sm dark:bg-slate-800">
+                <div className="text-xs text-slate-500 dark:text-slate-400">Wskazówka progresji</div>
+                <div className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">
+                  {status.type === "progress" && status.suggestion
+                    ? `+${formatKg(compoundJump(exercise.name))}`
+                    : status.type === "regress"
+                    ? "Obniż / dołóż luz"
+                    : "Trzymaj ciężar"}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </motion.div>
+    );
+  };
+
+  return (
+    <div className="space-y-4 pb-24">
+      <div className="rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-indigo-500/10 px-3 py-1 text-xs font-semibold text-indigo-600 dark:text-indigo-300">
+                Rotacja {currentRotation}
+              </span>
+              <span className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                Trening co 3 dzień
+              </span>
+            </div>
+            <h2 className="mt-3 text-2xl font-bold text-slate-900 dark:text-white">FBW {workoutType}</h2>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Otwórz szablon A/B/C, edytuj plan albo zaloguj dzisiejszy trening.
+            </p>
+          </div>
+          <button
+            onClick={() => setIsEditingTemplates((v) => !v)}
+            className={`rounded-2xl px-4 py-2 text-sm font-semibold transition ${
+              isEditingTemplates
+                ? "bg-indigo-600 text-white"
+                : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            }`}
+          >
+            <span className="inline-flex items-center gap-2">
+              <Pencil size={16} /> {isEditingTemplates ? "Zamknij edycję" : "Edytuj plan"}
+            </span>
+          </button>
+        </div>
+
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          {(["A", "B", "C"]).map((type) => (
+            <button
+              key={type}
+              onClick={() => setWorkoutType(type)}
+              className={`rounded-2xl px-4 py-3 text-center text-sm font-semibold transition ${
+                type === workoutType
+                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+                  : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              }`}
+            >
+              FBW {type}
+              {type === currentRotation ? <span className="ml-2 text-[10px] opacity-75">TERAZ</span> : null}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-[1.3fr,0.7fr]">
+        <div className="rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+              {isEditingTemplates ? `Edytor planu FBW ${workoutType}` : `Log treningu FBW ${workoutType}`}
+            </h3>
+            {isEditingTemplates ? (
+              <button
+                onClick={() => {
+                  saveTemplates();
+                  setIsEditingTemplates(false);
+                }}
+                className="inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
+              >
+                <Save size={16} /> Zapisz plan
+              </button>
+            ) : (
+              <button
+                onClick={saveWorkout}
+                className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
+              >
+                <Save size={16} /> Zapisz trening
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-4">
+            <AnimatePresence initial={false}>
+              {draftExercises.map((exercise, idx) => renderExerciseCard(exercise, idx))}
+            </AnimatePresence>
+          </div>
+
+          {isEditingTemplates ? (
+            <button
+              onClick={addExercise}
+              className="mt-4 inline-flex items-center gap-2 rounded-2xl border border-dashed border-slate-300 px-4 py-3 text-sm font-semibold text-slate-600 transition hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <Plus size={16} /> Dodaj ćwiczenie
+            </button>
+          ) : null}
+        </div>
+
+        <div className="space-y-4">
+          <div className="rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
+            <div className="flex items-center gap-2 text-slate-900 dark:text-white">
+              <Clock3 size={18} />
+              <h3 className="text-lg font-bold">Timer przerw</h3>
+            </div>
+            <div className="mt-4 text-center text-4xl font-black tracking-tight text-slate-900 dark:text-white">
+              {String(Math.floor(timer.remaining / 60)).padStart(2, "0")}:{String(timer.remaining % 60).padStart(2, "0")}
+            </div>
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              {[60, 90, 120].map((preset) => (
+                <button
+                  key={preset}
+                  onClick={() => setTimerPreset(preset)}
+                  className={`rounded-2xl px-3 py-2 text-sm font-semibold transition ${
+                    timer.preset === preset
+                      ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+                      : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  }`}
+                >
+                  {preset}s
+                </button>
+              ))}
+            </div>
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              <button
+                onClick={startTimer}
+                className="rounded-2xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white"
+              >
+                Start
+              </button>
+              <button
+                onClick={stopTimer}
+                className="rounded-2xl bg-amber-500 px-3 py-2 text-sm font-semibold text-white"
+              >
+                Pauza
+              </button>
+              <button
+                onClick={resetTimer}
+                className="rounded-2xl bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
+            <div className="text-sm text-slate-500 dark:text-slate-400">Objętość bieżącego treningu</div>
+            <div className="mt-1 text-3xl font-black text-slate-900 dark:text-white">{formatKg(totalVolume)}</div>
+            <div className="mt-3 flex items-center gap-2 rounded-2xl bg-indigo-500/10 p-3 text-sm text-indigo-700 dark:text-indigo-300">
+              <ArrowRight size={16} />
+              Po zapisaniu rotacja automatycznie przejdzie na kolejny trening.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HistoryView({ logs }) {
+  const [openDates, setOpenDates] = useState({});
+
+  if (!logs.length) {
+    return (
+      <EmptyState
+        title="Brak historii treningów"
+        description="Zapisz pierwszy trening, a tutaj zobaczysz kompletną historię z możliwością rozwijania szczegółów."
+        icon={CalendarDays}
+      />
+    );
+  }
+
+  const grouped = [...logs].sort((a, b) => (a.date < b.date ? 1 : -1));
+
+  return (
+    <div className="space-y-3 pb-24">
+      {grouped.map((log) => {
+        const isOpen = !!openDates[log.date];
+        return (
+          <motion.div
+            layout
+            key={log.date}
+            className="rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/70"
+          >
+            <button
+              onClick={() => setOpenDates((prev) => ({ ...prev, [log.date]: !prev[log.date] }))}
+              className="flex w-full items-center justify-between gap-3 text-left"
+            >
+              <div>
+                <div className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{prettyDate(log.date)}</div>
+                <h3 className="mt-1 text-lg font-bold text-slate-900 dark:text-white">FBW {log.type}</h3>
+                <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  {log.exercises.length} ćw. · objętość {formatKg(log.totalVolume)}
+                </div>
+              </div>
+              {isOpen ? <ChevronUp className="text-slate-500" /> : <ChevronDown className="text-slate-500" />}
+            </button>
+
+            <AnimatePresence initial={false}>
+              {isOpen ? (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="overflow-hidden"
+                >
+                  <div className="mt-4 space-y-3">
+                    {log.exercises.map((ex, idx) => {
+                      const status = getExerciseStatus(ex);
+                      const StatusIcon = status.icon || Activity;
+                      return (
+                        <div key={`${log.date}-${idx}`} className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800">
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <h4 className="font-semibold text-slate-900 dark:text-white">{ex.name}</h4>
+                              <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                                {formatKg(ex.weight)} · {ex.sets} serii · zakres {ex.minReps}-{ex.maxReps}
+                              </div>
+                            </div>
+                            <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs ${getStatusStyles(status.type)}`}>
+                              <StatusIcon size={12} /> {status.label}
+                            </span>
+                          </div>
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {(ex.repsDone || []).map((rep, i) => (
+                              <span
+                                key={i}
+                                className="rounded-full bg-white px-3 py-1 text-sm text-slate-700 shadow-sm dark:bg-slate-900 dark:text-slate-200"
+                              >
+                                S{i + 1}: {rep || "—"}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+          </motion.div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ChartView({ logs }) {
+  const allExercises = useMemo(() => {
+    return Array.from(
+      new Set(logs.flatMap((log) => log.exercises.map((ex) => ex.name)).filter(Boolean))
+    ).sort((a, b) => a.localeCompare(b, "pl"));
+  }, [logs]);
+  const [selectedExercise, setSelectedExercise] = useState("");
+
+  useEffect(() => {
+    if (!selectedExercise && allExercises.length) {
+      setSelectedExercise(allExercises[0]);
+    }
+  }, [allExercises, selectedExercise]);
+
+  const chartData = useMemo(() => {
+    if (!selectedExercise) return [];
+    return [...logs]
+      .sort((a, b) => (a.date > b.date ? 1 : -1))
+      .map((log) => {
+        const ex = log.exercises.find((e) => e.name === selectedExercise);
+        return ex ? { date: log.date.slice(5), fullDate: log.date, weight: Number(ex.weight) || 0 } : null;
+      })
+      .filter(Boolean);
+  }, [logs, selectedExercise]);
+
+  if (!logs.length) {
+    return (
+      <EmptyState
+        title="Brak danych do wykresu"
+        description="Zaloguj kilka treningów, aby podejrzeć progres ciężaru dla wybranego ćwiczenia."
+        icon={LineChartIcon}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-4 pb-24">
+      <div className="rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
+        <h3 className="text-lg font-bold text-slate-900 dark:text-white">Wykres progresu ciężaru</h3>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Oś X = data, oś Y = ciężar przypisany do danego ćwiczenia.
+        </p>
+        <select
+          value={selectedExercise}
+          onChange={(e) => setSelectedExercise(e.target.value)}
+          className="mt-4 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+        >
+          {allExercises.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+
+        <div className="mt-4 h-80 rounded-2xl bg-slate-50 p-2 dark:bg-slate-800">
+          {chartData.length ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={chartData} margin={{ top: 12, right: 12, bottom: 0, left: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#94a3b833" />
+                <XAxis dataKey="date" tick={{ fontSize: 12 }} stroke="#64748b" />
+                <YAxis tick={{ fontSize: 12 }} stroke="#64748b" unit=" kg" />
+                <Tooltip
+                  formatter={(value) => [formatKg(value), "Ciężar"]}
+                  labelFormatter={(label, payload) => payload?.[0]?.payload?.fullDate || label}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="weight"
+                  stroke="#4f46e5"
+                  strokeWidth={3}
+                  dot={{ r: 4 }}
+                  activeDot={{ r: 6 }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="grid h-full place-items-center text-center text-sm text-slate-500 dark:text-slate-400">
+              Brak danych dla wybranego ćwiczenia.
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SettingsView({ exportData, resetAllData, weeklyStats, darkMode, toggleDarkMode }) {
+  return (
+    <div className="space-y-4 pb-24">
+      <div className="rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Tryb ciemny</h3>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Przełącz motyw aplikacji jednym kliknięciem.</p>
+          </div>
+          <button
+            onClick={toggleDarkMode}
+            className={`inline-flex h-12 items-center gap-2 rounded-2xl px-4 text-sm font-semibold transition ${
+              darkMode
+                ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+                : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            }`}
+          >
+            {darkMode ? <Moon size={18} /> : <Sun size={18} />}
+            {darkMode ? "Ciemny" : "Jasny"}
+          </button>
+        </div>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <StatCard title="Treningi / 7 dni" value={weeklyStats.workouts} helper="zapisane sesje" />
+        <StatCard title="Objętość / 7 dni" value={formatKg(weeklyStats.volume)} helper="suma kg" />
+        <StatCard title="Średnia / trening" value={formatKg(weeklyStats.avgVolume)} helper="średnia objętość" />
+      </div>
+
+      <div className="rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
+        <h3 className="text-lg font-bold text-slate-900 dark:text-white">Dane</h3>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <button
+            onClick={exportData}
+            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
+          >
+            <Download size={16} /> Eksport do JSON
+          </button>
+          <button
+            onClick={resetAllData}
+            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-rose-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
+          >
+            <RotateCcw size={16} /> Reset danych
+          </button>
+        </div>
+        <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
+          Dane przechowywane lokalnie w localStorage. Struktura aplikacji jest gotowa do łatwej podmiany storage na backend (np. Firebase).
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function StatCard({ title, value, helper }) {
+  return (
+    <div className="rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
+      <div className="text-sm text-slate-500 dark:text-slate-400">{title}</div>
+      <div className="mt-2 text-3xl font-black text-slate-900 dark:text-white">{value}</div>
+      <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{helper}</div>
+    </div>
+  );
+}
+
+function EmptyState({ title, description, icon: Icon }) {
+  return (
+    <div className="rounded-3xl border border-dashed border-slate-300 bg-white/90 p-6 text-center shadow-sm dark:border-slate-700 dark:bg-slate-900/70">
+      <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+        <Icon size={24} />
+      </div>
+      <h3 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">{title}</h3>
+      <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{description}</p>
+    </div>
+  );
+}
+
+export default function FBWTrainerApp() {
+  const [templates, setTemplates] = useState(() => readStorage(STORAGE_KEYS.templates, DEFAULT_TEMPLATES));
+  const [logs, setLogs] = useState(() => readStorage(STORAGE_KEYS.logs, []));
+  const [darkMode, setDarkMode] = useState(() => readStorage(STORAGE_KEYS.darkMode, true));
+  const [activeTab, setActiveTab] = useState("workout");
+  const [isEditingTemplates, setIsEditingTemplates] = useState(false);
+  const [toast, setToast] = useState("");
+
+  const lastLog = useMemo(() => [...logs].sort((a, b) => (a.date < b.date ? 1 : -1))[0], [logs]);
+  const automaticRotation = nextWorkoutType(lastLog?.type);
+  const [workoutType, setWorkoutType] = useState(automaticRotation);
+
+  const [timer, setTimer] = useState(() => {
+    const preset = readStorage(STORAGE_KEYS.restSeconds, 90);
+    return { preset, remaining: preset, running: false };
+  });
+
+  const today = todayKey();
+  const savedForToday = logs.find((log) => log.date === today && log.type === workoutType);
+  const [draftExercises, setDraftExercises] = useState(() => {
+    return savedForToday
+      ? mergeDraftWithSaved(templates[workoutType], savedForToday)
+      : createDraftFromTemplate(templates[workoutType], logs, today);
+  });
+
+  useEffect(() => {
+    const saved = logs.find((log) => log.date === today && log.type === workoutType);
+    setDraftExercises(saved ? mergeDraftWithSaved(templates[workoutType], saved) : createDraftFromTemplate(templates[workoutType], logs, today));
+  }, [templates, logs, today, workoutType]);
+
+  useEffect(() => {
+    writeStorage(STORAGE_KEYS.templates, templates);
+  }, [templates]);
+
+  useEffect(() => {
+    writeStorage(STORAGE_KEYS.logs, logs);
+  }, [logs]);
+
+  useEffect(() => {
+    writeStorage(STORAGE_KEYS.darkMode, darkMode);
+    document.documentElement.classList.toggle("dark", darkMode);
+  }, [darkMode]);
+
+  useEffect(() => {
+    writeStorage(STORAGE_KEYS.restSeconds, timer.preset);
+  }, [timer.preset]);
+
+  useEffect(() => {
+    const interval = timer.running
+      ? setInterval(() => {
+          setTimer((prev) => {
+            if (prev.remaining <= 1) return { ...prev, running: false, remaining: 0 };
+            return { ...prev, remaining: prev.remaining - 1 };
+          });
+        }, 1000)
+      : null;
+    return () => interval && clearInterval(interval);
+  }, [timer.running]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 2800);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const totalVolume = useMemo(() => draftExercises.reduce((sum, ex) => sum + calculateVolume(ex), 0), [draftExercises]);
+
+  const weeklyStats = useMemo(() => {
+    const now = new Date();
+    const from = new Date(now);
+    from.setDate(now.getDate() - 6);
+    const inWeek = logs.filter((log) => new Date(log.date) >= new Date(from.toDateString()));
+    const volume = inWeek.reduce((sum, log) => sum + (log.totalVolume || 0), 0);
+    return {
+      workouts: inWeek.length,
+      volume,
+      avgVolume: inWeek.length ? volume / inWeek.length : 0,
+    };
+  }, [logs]);
+
+  const syncTemplatesFromDraft = () => {
+    setTemplates((prev) => ({
+      ...prev,
+      [workoutType]: draftExercises.map(({ id, name, sets, minReps, maxReps }) => ({ id, name, sets, minReps, maxReps })),
+    }));
+    setToast(`Plan FBW ${workoutType} zapisany.`);
+  };
+
+  const saveWorkout = () => {
+    const entry = {
+      id: `${today}-${workoutType}`,
+      date: today,
+      type: workoutType,
+      exercises: draftExercises.map((ex) => ({
+        id: ex.id,
+        name: ex.name,
+        sets: ex.sets,
+        minReps: ex.minReps,
+        maxReps: ex.maxReps,
+        weight: Number(ex.weight) || 0,
+        lastWeight: Number(ex.lastWeight) || 0,
+        repsDone: ex.repsDone.map((r) => Number(r) || 0),
+        done: ex.done,
+        note: ex.note || "",
+      })),
+      totalVolume,
+      createdAt: new Date().toISOString(),
+    };
+
+    setLogs((prev) => {
+      const filtered = prev.filter((log) => log.date !== today || log.type !== workoutType);
+      return [...filtered, entry].sort((a, b) => (a.date > b.date ? 1 : -1));
+    });
+
+    const nextType = nextWorkoutType(workoutType);
+    setWorkoutType(nextType);
+    setToast(`Trening FBW ${workoutType} zapisany. Następny: FBW ${nextType}.`);
+  };
+
+  const exportData = () => {
+    const data = { templates, logs, exportedAt: new Date().toISOString() };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `fbw-abc-export-${today}.json`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+    setToast("Dane wyeksportowane do JSON.");
+  };
+
+  const resetAllData = () => {
+    const ok = window.confirm("Na pewno usunąć wszystkie treningi i przywrócić domyślny plan?");
+    if (!ok) return;
+    setTemplates(DEFAULT_TEMPLATES);
+    setLogs([]);
+    setWorkoutType("A");
+    setDraftExercises(createDraftFromTemplate(DEFAULT_TEMPLATES.A, [], today));
+    setToast("Wszystkie dane zostały zresetowane.");
+  };
+
+  const setTimerPreset = (preset) => setTimer({ preset, remaining: preset, running: false });
+  const startTimer = () => setTimer((prev) => ({ ...prev, running: true, remaining: prev.remaining || prev.preset }));
+  const stopTimer = () => setTimer((prev) => ({ ...prev, running: false }));
+  const resetTimer = () => setTimer((prev) => ({ ...prev, running: false, remaining: prev.preset }));
+
+  const shellBg = darkMode
+    ? "dark min-h-screen bg-slate-950 text-slate-50"
+    : "min-h-screen bg-slate-100 text-slate-900";
+
+  return (
+    <div className={shellBg}>
+      <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 pb-28 pt-4 sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 mb-4 rounded-3xl border border-slate-200/80 bg-white/80 p-4 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/80">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="text-xs uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">FBW ABC MASS BUILDER</div>
+              <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-900 dark:text-white">Trener siłowy</h1>
+            </div>
+            <button
+              onClick={() => setDarkMode((v) => !v)}
+              className="grid h-12 w-12 place-items-center rounded-2xl bg-slate-100 text-slate-700 transition hover:scale-95 dark:bg-slate-800 dark:text-slate-100"
+              title="Przełącz tryb ciemny"
+            >
+              {darkMode ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1">
+          {activeTab === "workout" ? (
+            <WorkoutView
+              workoutType={workoutType}
+              setWorkoutType={setWorkoutType}
+              currentRotation={automaticRotation}
+              templates={templates}
+              draftExercises={draftExercises}
+              setDraftExercises={setDraftExercises}
+              isEditingTemplates={isEditingTemplates}
+              setIsEditingTemplates={setIsEditingTemplates}
+              saveWorkout={saveWorkout}
+              saveTemplates={syncTemplatesFromDraft}
+              totalVolume={totalVolume}
+              timer={timer}
+              setTimerPreset={setTimerPreset}
+              startTimer={startTimer}
+              stopTimer={stopTimer}
+              resetTimer={resetTimer}
+            />
+          ) : null}
+
+          {activeTab === "history" ? <HistoryView logs={logs} /> : null}
+          {activeTab === "charts" ? <ChartView logs={logs} /> : null}
+          {activeTab === "settings" ? (
+            <SettingsView
+              exportData={exportData}
+              resetAllData={resetAllData}
+              weeklyStats={weeklyStats}
+              darkMode={darkMode}
+              toggleDarkMode={() => setDarkMode((v) => !v)}
+            />
+          ) : null}
+        </main>
+
+        <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200/80 bg-white/95 px-4 py-3 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
+          <div className="mx-auto grid max-w-4xl grid-cols-4 gap-2">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = tab.id === activeTab;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex flex-col items-center justify-center rounded-2xl px-2 py-2 text-xs font-semibold transition ${
+                    active
+                      ? "bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900"
+                      : "text-slate-500 dark:text-slate-400"
+                  }`}
+                >
+                  <Icon size={18} />
+                  <span className="mt-1">{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+
+        <AnimatePresence>
+          {toast ? (
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 16 }}
+              className="fixed bottom-24 left-1/2 z-40 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-2xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-2xl dark:bg-white dark:text-slate-900"
+            >
+              {toast}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}
