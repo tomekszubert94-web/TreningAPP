@@ -1311,81 +1311,45 @@ function SetRow({ exercise, setIdx, onSetWeightChange, onRepChange, onDoneToggle
   return (
     <motion.div
       layout
-      className={`w-[170px] shrink-0 rounded-[28px] border p-3 transition-colors ${progressMeta.card}`}
+      className={`min-w-0 rounded-[24px] border p-3 transition-colors ${progressMeta.card}`}
     >
-      <div className="text-center text-lg font-semibold text-slate-800 dark:text-white">Seria {setIdx + 1}</div>
-      <div className="mt-1 flex justify-center">
-        <span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${progressMeta.badge}`}>
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-sm font-semibold text-slate-800 dark:text-white">Seria {setIdx + 1}</div>
+        <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${progressMeta.badge}`}>
           {progressMeta.label}
         </span>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <div className="flex flex-col items-center">
-          <div className="mb-2 text-sm font-medium text-slate-700 dark:text-slate-200">Ciężar</div>
-          <button
-            onClick={() => onBumpWeight(setIdx, -2.5)}
-            className="grid h-8 w-12 place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-100 active:scale-95 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-            title="Zmniejsz ciężar"
-          >
-            <Minus size={16} />
-          </button>
-          <input
-            type="number"
-            inputMode="decimal"
-            step="0.5"
-            placeholder="0"
-            value={weightValue}
-            onChange={(e) => onSetWeightChange(setIdx, e.target.value)}
-            className="my-1 h-10 w-14 rounded-lg border border-slate-200 bg-white px-1 text-center text-base font-semibold text-slate-900 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-          />
-          <button
-            onClick={() => onBumpWeight(setIdx, 2.5)}
-            className="grid h-8 w-12 place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-100 active:scale-95 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-            title="Zwiększ ciężar"
-          >
-            <Plus size={16} />
-          </button>
+      <div className="mt-3 grid grid-cols-2 gap-2.5">
+        <div className="rounded-2xl bg-white/70 p-2.5 dark:bg-slate-900/60">
+          <div className="mb-2 text-center text-[11px] font-medium text-slate-600 dark:text-slate-300">Ciężar</div>
+          <div className="grid grid-cols-[34px,1fr,34px] items-center gap-1.5">
+            <button onClick={() => onBumpWeight(setIdx, -2.5)} className="grid h-9 w-[34px] place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-100 active:scale-95 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200" title="Zmniejsz ciężar">
+              <Minus size={14} />
+            </button>
+            <input type="number" inputMode="decimal" step="0.5" placeholder="0" value={weightValue} onChange={(e) => onSetWeightChange(setIdx, e.target.value)} className="h-9 min-w-0 rounded-lg border border-slate-200 bg-white px-1 text-center text-sm font-semibold text-slate-900 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+            <button onClick={() => onBumpWeight(setIdx, 2.5)} className="grid h-9 w-[34px] place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-100 active:scale-95 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200" title="Zwiększ ciężar">
+              <Plus size={14} />
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-col items-center">
-          <div className="mb-2 text-sm font-medium text-slate-700 dark:text-slate-200">Powtórzenia</div>
-          <button
-            onClick={() => onBumpReps(setIdx, -1)}
-            className="grid h-8 w-12 place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-100 active:scale-95 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-            title="Zmniejsz powtórzenia"
-          >
-            <Minus size={16} />
-          </button>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            placeholder={`${exercise.minReps}-${exercise.maxReps}`}
-            value={repsValue}
-            onChange={(e) => onRepChange(setIdx, e.target.value)}
-            className="my-1 h-10 w-14 rounded-lg border border-slate-200 bg-white px-1 text-center text-base font-semibold text-slate-900 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-          />
-          <button
-            onClick={() => onBumpReps(setIdx, 1)}
-            className="grid h-8 w-12 place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-100 active:scale-95 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-            title="Zwiększ powtórzenia"
-          >
-            <Plus size={16} />
-          </button>
+        <div className="rounded-2xl bg-white/70 p-2.5 dark:bg-slate-900/60">
+          <div className="mb-2 text-center text-[11px] font-medium text-slate-600 dark:text-slate-300">Powt.</div>
+          <div className="grid grid-cols-[34px,1fr,34px] items-center gap-1.5">
+            <button onClick={() => onBumpReps(setIdx, -1)} className="grid h-9 w-[34px] place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-100 active:scale-95 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200" title="Zmniejsz powtórzenia">
+              <Minus size={14} />
+            </button>
+            <input type="number" inputMode="numeric" min={0} placeholder={`${exercise.minReps}-${exercise.maxReps}`} value={repsValue} onChange={(e) => onRepChange(setIdx, e.target.value)} className="h-9 min-w-0 rounded-lg border border-slate-200 bg-white px-1 text-center text-sm font-semibold text-slate-900 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+            <button onClick={() => onBumpReps(setIdx, 1)} className="grid h-9 w-[34px] place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-100 active:scale-95 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200" title="Zwiększ powtórzenia">
+              <Plus size={14} />
+            </button>
+          </div>
         </div>
       </div>
 
-      <button
-        onClick={() => onDoneToggle(setIdx)}
-        className={`mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition active:scale-95 ${
-          exercise.done?.[setIdx]
-            ? "border-emerald-500 bg-emerald-500 text-white"
-            : "border-slate-300 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-        }`}
-        title="Odhacz serię"
-      >
-        <CheckCircle2 size={16} /> OK
+      <button onClick={() => onDoneToggle(setIdx)} className={`mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border px-3 text-sm font-semibold transition active:scale-95 ${exercise.done?.[setIdx] ? "border-emerald-500 bg-emerald-500 text-white" : "border-slate-300 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"}`} title="Odhacz serię">
+        <CheckCircle2 size={15} /> OK
       </button>
     </motion.div>
   );
@@ -1423,6 +1387,7 @@ function WorkoutView({
   useEffect(() => {
     setDragExerciseId(null);
     setDragOverExerciseId(null);
+    cardRefs.current = {};
     if (dragRuntimeRef.current.cleanup) {
       dragRuntimeRef.current.cleanup();
       dragRuntimeRef.current.cleanup = null;
@@ -1595,10 +1560,25 @@ function WorkoutView({
     event.preventDefault();
     event.stopPropagation();
 
+    const root = document.documentElement;
+    const body = document.body;
+    const previousUserSelect = body.style.userSelect;
+    const previousTouchAction = root.style.touchAction;
+
     setDragExerciseId(sourceId);
     setDragOverExerciseId(sourceId);
 
+    body.style.userSelect = "none";
+    root.style.touchAction = "none";
+
     const updateOverId = (clientX, clientY) => {
+      const threshold = 96;
+      if (clientY < threshold) {
+        window.scrollBy({ top: -16, behavior: "auto" });
+      } else if (clientY > window.innerHeight - threshold) {
+        window.scrollBy({ top: 16, behavior: "auto" });
+      }
+
       const target = document.elementFromPoint(clientX, clientY)?.closest("[data-exercise-id]");
       const targetId = target?.getAttribute("data-exercise-id");
       if (targetId) {
@@ -1606,10 +1586,7 @@ function WorkoutView({
       }
     };
 
-    const handleMouseMove = (moveEvent) => {
-      updateOverId(moveEvent.clientX, moveEvent.clientY);
-    };
-
+    const handleMouseMove = (moveEvent) => updateOverId(moveEvent.clientX, moveEvent.clientY);
     const handleTouchMove = (moveEvent) => {
       const touch = moveEvent.touches?.[0];
       if (!touch) return;
@@ -1627,7 +1604,6 @@ function WorkoutView({
         });
         return null;
       });
-
       cleanup();
     };
 
@@ -1637,11 +1613,12 @@ function WorkoutView({
       document.removeEventListener("touchmove", handleTouchMove);
       document.removeEventListener("touchend", finishDrag);
       document.removeEventListener("touchcancel", finishDrag);
+      body.style.userSelect = previousUserSelect;
+      root.style.touchAction = previousTouchAction;
       dragRuntimeRef.current.cleanup = null;
     };
 
     dragRuntimeRef.current.cleanup = cleanup;
-
     document.addEventListener("mousemove", handleMouseMove);
     document.addEventListener("mouseup", finishDrag, { once: true });
     document.addEventListener("touchmove", handleTouchMove, { passive: false });
@@ -1667,9 +1644,9 @@ function WorkoutView({
         exit={{ opacity: 0, y: -12 }}
         className={`overflow-hidden rounded-[28px] border p-4 shadow-sm backdrop-blur transition-all dark:border-slate-800 dark:bg-slate-900/70 ${
           dragExerciseId === exercise.id
-            ? "border-indigo-400 bg-indigo-50/80 dark:border-indigo-500/60 dark:bg-slate-900/80"
+            ? "scale-[0.99] border-indigo-400 bg-indigo-50/90 shadow-lg dark:border-indigo-500/60 dark:bg-slate-900/80"
             : dragOverExerciseId === exercise.id && dragExerciseId && dragExerciseId !== exercise.id
-            ? "border-emerald-400 bg-emerald-50/80 dark:border-emerald-500/60 dark:bg-slate-900/80"
+            ? "border-emerald-400 bg-emerald-50/90 dark:border-emerald-500/60 dark:bg-slate-900/80"
             : "border-slate-200/80 bg-white/90"
         }`}
       >
@@ -1699,7 +1676,7 @@ function WorkoutView({
                   <button
                     onMouseDown={(event) => beginExerciseDrag(event, exercise.id)}
                     onTouchStart={(event) => beginExerciseDrag(event, exercise.id)}
-                    className="grid h-11 w-11 place-items-center rounded-2xl bg-slate-100 text-slate-700 transition hover:scale-95 active:scale-95 dark:bg-slate-800 dark:text-slate-200"
+                    className="grid h-12 w-12 touch-none place-items-center rounded-2xl bg-slate-100 text-slate-700 transition hover:scale-95 active:scale-95 dark:bg-slate-800 dark:text-slate-200"
                     title="Przeciągnij, aby zmienić kolejność"
                   >
                     <GripVertical size={18} />
@@ -1747,7 +1724,7 @@ function WorkoutView({
         {isEditingTemplates ? (
           <>
             <div className="mt-3 rounded-2xl bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-              W trybie edycji przytrzymaj i przeciągnij uchwyt przy ćwiczeniu, aby zmienić kolejność.
+              W trybie edycji przeciągaj za uchwyt przy ćwiczeniu. Na iPhonie działa najlepiej po krótkim przytrzymaniu i przesunięciu palcem.
             </div>
             <div className="mt-4 grid grid-cols-3 gap-3">
             <div className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800">
@@ -1839,22 +1816,20 @@ function WorkoutView({
               </button>
             </div>
 
-            <div className="overflow-x-auto pb-1">
-              <div className="flex w-max mx-auto gap-3 px-1 justify-center">
+            <div className="grid grid-cols-2 gap-3">
                 {Array.from({ length: exercise.sets }).map((_, setIdx) => (
                   <SetRow
-                  key={setIdx}
-                  exercise={exercise}
-                  setIdx={setIdx}
-                  onSetWeightChange={(innerIndex, value) => changeSetValue(idx, innerIndex, "setWeights", value)}
-                  onRepChange={(innerIndex, value) => changeSetValue(idx, innerIndex, "repsDone", value)}
-                  onDoneToggle={(innerIndex) => toggleSetDone(idx, innerIndex)}
-                  onBumpWeight={(innerIndex, diff) => bumpSetWeight(idx, innerIndex, diff)}
-                  onBumpReps={(innerIndex, diff) => bumpSetReps(idx, innerIndex, diff)}
+                    key={setIdx}
+                    exercise={exercise}
+                    setIdx={setIdx}
+                    onSetWeightChange={(innerIndex, value) => changeSetValue(idx, innerIndex, "setWeights", value)}
+                    onRepChange={(innerIndex, value) => changeSetValue(idx, innerIndex, "repsDone", value)}
+                    onDoneToggle={(innerIndex) => toggleSetDone(idx, innerIndex)}
+                    onBumpWeight={(innerIndex, diff) => bumpSetWeight(idx, innerIndex, diff)}
+                    onBumpReps={(innerIndex, diff) => bumpSetReps(idx, innerIndex, diff)}
                   />
                 ))}
               </div>
-            </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-2xl bg-slate-50 p-3 text-sm dark:bg-slate-800">
@@ -1964,6 +1939,33 @@ function WorkoutView({
               </button>
             </div>
           ) : null}
+
+          {!isEditingTemplates ? (
+            <div className="mt-4 rounded-[28px] border border-slate-200/80 bg-slate-50/90 p-3 shadow-sm dark:border-slate-800 dark:bg-slate-950/60">
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  onClick={() => saveWorkout("new")}
+                  className="inline-flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-4 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 active:scale-[0.99]"
+                >
+                  <Save size={17} /> Zapisz jako nowy
+                </button>
+
+                <button
+                  onClick={() => saveWorkout("edit")}
+                  disabled={!latestTodayWorkoutEntry}
+                  className="inline-flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-4 py-4 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Pencil size={17} /> Edytuj ostatni zapis
+                </button>
+              </div>
+
+              {latestTodayWorkoutEntry ? (
+                <div className="mt-2 text-center text-xs text-indigo-600 dark:text-indigo-300">
+                  Ostatni dzisiejszy zapis FBW {workoutType} możesz nadpisać przyciskiem „Edytuj ostatni zapis”.
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         <div className="space-y-4">
@@ -2007,35 +2009,6 @@ function WorkoutView({
         
         </div>
       </div>
-
-      {!isEditingTemplates ? (
-        <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-0 right-0 z-20 px-4">
-          <div className="mx-auto max-w-4xl rounded-[28px] border border-slate-200/80 bg-white/95 p-3 shadow-2xl backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
-            <div className="grid gap-2 sm:grid-cols-2">
-              <button
-                onClick={() => saveWorkout("new")}
-                className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-4 text-base font-semibold text-white shadow-sm transition hover:opacity-90 active:scale-[0.99]"
-              >
-                <Save size={18} /> Zapisz jako nowy
-              </button>
-
-              <button
-                onClick={() => saveWorkout("edit")}
-                disabled={!latestTodayWorkoutEntry}
-                className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-4 py-4 text-base font-semibold text-white shadow-sm transition hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <Pencil size={18} /> Edytuj ostatni zapis
-              </button>
-            </div>
-
-            {latestTodayWorkoutEntry ? (
-              <div className="mt-2 text-center text-xs text-indigo-600 dark:text-indigo-300">
-                Ostatni dzisiejszy zapis FBW {workoutType} można nadpisać przyciskiem „Edytuj ostatni zapis”.
-              </div>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
 
       <ExerciseLibrarySheet
         open={libraryOpen}
@@ -2826,7 +2799,7 @@ export default function FBWTrainerApp() {
 
   return (
     <div className={shellBg}>
-      <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-3 pb-32 pt-3 sm:px-5 lg:px-8">
+      <div className="mx-auto flex min-h-screen w-full max-w-[430px] flex-col px-3 pb-[calc(7.5rem+env(safe-area-inset-bottom))] pt-3 sm:px-4 md:max-w-6xl lg:px-8">
         <header className="sticky top-0 z-20 mb-4 rounded-[28px] border border-slate-200/80 bg-white/85 p-3.5 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/85 sm:rounded-[32px] sm:p-4">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -2902,10 +2875,10 @@ export default function FBWTrainerApp() {
         </main>
 
         <nav
-          className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200/80 bg-white/95 px-4 py-3 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95"
+          className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200/80 bg-white/95 px-3 py-2.5 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95"
           style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
         >
-          <div className="mx-auto flex max-w-6xl gap-2.5 overflow-x-auto pb-2 snap-x snap-mandatory">
+          <div className="mx-auto flex max-w-[430px] gap-2 overflow-x-auto pb-1.5 snap-x snap-mandatory md:max-w-6xl">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const active = tab.id === activeTab;
@@ -2913,11 +2886,11 @@ export default function FBWTrainerApp() {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex min-w-[92px] snap-center flex-col items-center justify-center rounded-2xl px-3.5 py-3 text-[11px] font-semibold transition active:scale-95 ${
+                  className={`flex min-w-[76px] snap-center flex-col items-center justify-center rounded-2xl px-2.5 py-2.5 text-[10px] font-semibold transition active:scale-95 ${
                     active ? "bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900" : "text-slate-500 dark:text-slate-400"
                   }`}
                 >
-                  <Icon size={18} />
+                  <Icon size={16} />
                   <span className="mt-1">{tab.label}</span>
                 </button>
               );
