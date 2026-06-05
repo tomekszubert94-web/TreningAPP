@@ -1378,6 +1378,7 @@ function WorkoutView({
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [dragExerciseId, setDragExerciseId] = useState(null);
   const [dragOverExerciseId, setDragOverExerciseId] = useState(null);
+  const [expandedExerciseId, setExpandedExerciseId] = useState(null);
 
   const selectedNames = useMemo(
     () => new Set(draftExercises.map((ex) => normalizeName(ex.name))),
@@ -1392,7 +1393,22 @@ function WorkoutView({
       dragRuntimeRef.current.cleanup();
       dragRuntimeRef.current.cleanup = null;
     }
+    if (!isEditingTemplates) {
+      setExpandedExerciseId(draftExercises[0]?.id || null);
+    } else {
+      setExpandedExerciseId(null);
+    }
   }, [workoutType, isEditingTemplates]);
+
+  useEffect(() => {
+    if (isEditingTemplates) return;
+    if (!draftExercises.length) {
+      setExpandedExerciseId(null);
+      return;
+    }
+    if (expandedExerciseId && draftExercises.some((exercise) => exercise.id === expandedExerciseId)) return;
+    setExpandedExerciseId(draftExercises[0]?.id || null);
+  }, [draftExercises, expandedExerciseId, isEditingTemplates]);
 
   const updateExercise = (idx, patch) => {
     setDraftExercises((prev) => prev.map((ex, i) => (i === idx ? { ...ex, ...patch } : ex)));
@@ -1447,10 +1463,13 @@ function WorkoutView({
       const current = next[exerciseIndex];
       const finished = current.done.every(Boolean);
       const nextExerciseId = next[exerciseIndex + 1]?.id;
-      if (finished && nextExerciseId && cardRefs.current[nextExerciseId]) {
-        setTimeout(() => {
-          cardRefs.current[nextExerciseId]?.scrollIntoView({ behavior: "smooth", block: "start" });
-        }, 120);
+      if (finished && nextExerciseId) {
+        setExpandedExerciseId(nextExerciseId);
+        if (cardRefs.current[nextExerciseId]) {
+          setTimeout(() => {
+            cardRefs.current[nextExerciseId]?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }, 140);
+        }
       }
       return next;
     });
@@ -1630,6 +1649,7 @@ function WorkoutView({
     const status = getExerciseStatus(exercise);
     const StatusIcon = status.icon;
     const guide = getGuideObject(exercise.name);
+    const isExpanded = isEditingTemplates ? true : expandedExerciseId === exercise.id;
 
     return (
       <motion.div
@@ -1652,56 +1672,86 @@ function WorkoutView({
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <div className="flex items-start gap-2">
-              <div className="min-w-0 flex-1">
-                {isEditingTemplates ? (
+            {isEditingTemplates ? (
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
                   <input
                     value={exercise.name}
                     onChange={(e) => updateExercise(idx, { name: e.target.value })}
                     className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-base font-bold text-slate-900 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
-                ) : (
-                  <h3 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">{exercise.name}</h3>
-                )}
+                </div>
+                <button
+                  onClick={() => updateExercise(idx, { showInfo: !exercise.showInfo })}
+                  className="grid h-10 w-10 place-items-center rounded-2xl bg-indigo-500/10 text-indigo-600 transition hover:scale-95 active:scale-95 dark:text-indigo-300"
+                  title="Opis ćwiczenia"
+                >
+                  <Info size={18} />
+                </button>
+                <button
+                  onMouseDown={(event) => beginExerciseDrag(event, exercise.id)}
+                  onTouchStart={(event) => beginExerciseDrag(event, exercise.id)}
+                  className="grid h-12 w-12 touch-none place-items-center rounded-2xl bg-slate-100 text-slate-700 transition hover:scale-95 active:scale-95 dark:bg-slate-800 dark:text-slate-200"
+                  title="Przeciągnij, aby zmienić kolejność"
+                >
+                  <GripVertical size={18} />
+                </button>
+                <button
+                  onClick={() => removeExercise(idx)}
+                  className="grid h-11 w-11 place-items-center rounded-2xl bg-rose-500/10 text-rose-600 transition hover:scale-95 active:scale-95"
+                  title="Usuń ćwiczenie"
+                >
+                  <Trash2 size={18} />
+                </button>
               </div>
+            ) : (
               <button
-                onClick={() => updateExercise(idx, { showInfo: !exercise.showInfo })}
-                className="grid h-10 w-10 place-items-center rounded-2xl bg-indigo-500/10 text-indigo-600 transition hover:scale-95 active:scale-95 dark:text-indigo-300"
-                title="Opis ćwiczenia"
+                onClick={() => setExpandedExerciseId(exercise.id)}
+                className="flex w-full items-start gap-3 text-left"
               >
-                <Info size={18} />
-              </button>
-              {isEditingTemplates ? (
-                <>
-                  <button
-                    onMouseDown={(event) => beginExerciseDrag(event, exercise.id)}
-                    onTouchStart={(event) => beginExerciseDrag(event, exercise.id)}
-                    className="grid h-12 w-12 touch-none place-items-center rounded-2xl bg-slate-100 text-slate-700 transition hover:scale-95 active:scale-95 dark:bg-slate-800 dark:text-slate-200"
-                    title="Przeciągnij, aby zmienić kolejność"
-                  >
-                    <GripVertical size={18} />
-                  </button>
-                  <button
-                    onClick={() => removeExercise(idx)}
-                    className="grid h-11 w-11 place-items-center rounded-2xl bg-rose-500/10 text-rose-600 transition hover:scale-95 active:scale-95"
-                    title="Usuń ćwiczenie"
-                  >
-                    <Trash2 size={18} />
-                  </button>
-                </>
-              ) : null}
-            </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <h3 className="truncate text-lg font-bold tracking-tight text-slate-900 dark:text-white">{exercise.name}</h3>
+                    <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      {exercise.sets} serii
+                    </span>
+                    <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      {exercise.minReps}-{exercise.maxReps} powt.
+                    </span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 ${getStatusStyles(status.type)}`}>
+                      {StatusIcon ? <StatusIcon size={12} /> : <Activity size={12} />}
+                      {status.label}
+                    </span>
+                    <span className="rounded-full bg-indigo-500/10 px-2.5 py-1 text-indigo-700 dark:text-indigo-300">
+                      {isExpanded ? "Rozwinięte" : "Kliknij, aby rozwinąć"}
+                    </span>
+                  </div>
+                </div>
 
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-slate-800">{exercise.sets} serii</span>
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-slate-800">{exercise.minReps}-{exercise.maxReps} powt.</span>
-              {!isEditingTemplates && (
-                <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 ${getStatusStyles(status.type)}`}>
-                  {StatusIcon ? <StatusIcon size={12} /> : <Activity size={12} />}
-                  {status.label}
-                </span>
-              )}
-            </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      updateExercise(idx, { showInfo: !exercise.showInfo });
+                    }}
+                    className="grid h-10 w-10 place-items-center rounded-2xl bg-indigo-500/10 text-indigo-600 transition hover:scale-95 active:scale-95 dark:text-indigo-300"
+                    title="Opis ćwiczenia"
+                  >
+                    <Info size={18} />
+                  </button>
+                  {isExpanded ? <ChevronUp className="mt-1 shrink-0 text-slate-500" /> : <ChevronDown className="mt-1 shrink-0 text-slate-500" />}
+                </div>
+              </button>
+            )}
+
+            {isEditingTemplates ? (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <span className="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-slate-800">{exercise.sets} serii</span>
+                <span className="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-slate-800">{exercise.minReps}-{exercise.maxReps} powt.</span>
+              </div>
+            ) : null}
           </div>
         </div>
 
@@ -1727,60 +1777,60 @@ function WorkoutView({
               W trybie edycji przeciągaj za uchwyt przy ćwiczeniu. Na iPhonie działa najlepiej po krótkim przytrzymaniu i przesunięciu palcem.
             </div>
             <div className="mt-4 grid grid-cols-3 gap-3">
-            <div className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800">
-              <span className="mb-2 block text-xs text-slate-500 dark:text-slate-400">Serie</span>
-              <div className="grid grid-cols-[42px,1fr,42px] items-center gap-2">
-                <button
-                  onClick={() => removeSet(idx)}
-                  className="grid h-10 place-items-center rounded-xl border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-100 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                  disabled={exercise.sets <= 1}
-                >
-                  <Minus size={16} />
-                </button>
-                <div className="text-center text-lg font-semibold text-slate-900 dark:text-white">{exercise.sets}</div>
-                <button
-                  onClick={() => {
-                    const sets = Math.min(12, exercise.sets + 1);
-                    updateExercise(idx, {
-                      sets,
-                      setWeights: ensureArrayLength(exercise.setWeights, sets, ""),
-                      lastSetWeights: ensureArrayLength(exercise.lastSetWeights, sets, ""),
-                      repsDone: ensureArrayLength(exercise.repsDone, sets, ""),
-                      done: ensureArrayLength(exercise.done, sets, false),
-                    });
-                  }}
-                  className="grid h-10 place-items-center rounded-xl border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-100 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                  disabled={exercise.sets >= 12}
-                >
-                  <Plus size={16} />
-                </button>
+              <div className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800">
+                <span className="mb-2 block text-xs text-slate-500 dark:text-slate-400">Serie</span>
+                <div className="grid grid-cols-[42px,1fr,42px] items-center gap-2">
+                  <button
+                    onClick={() => removeSet(idx)}
+                    className="grid h-10 place-items-center rounded-xl border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-100 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    disabled={exercise.sets <= 1}
+                  >
+                    <Minus size={16} />
+                  </button>
+                  <div className="text-center text-lg font-semibold text-slate-900 dark:text-white">{exercise.sets}</div>
+                  <button
+                    onClick={() => {
+                      const sets = Math.min(12, exercise.sets + 1);
+                      updateExercise(idx, {
+                        sets,
+                        setWeights: ensureArrayLength(exercise.setWeights, sets, ""),
+                        lastSetWeights: ensureArrayLength(exercise.lastSetWeights, sets, ""),
+                        repsDone: ensureArrayLength(exercise.repsDone, sets, ""),
+                        done: ensureArrayLength(exercise.done, sets, false),
+                      });
+                    }}
+                    className="grid h-10 place-items-center rounded-xl border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-100 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    disabled={exercise.sets >= 12}
+                  >
+                    <Plus size={16} />
+                  </button>
+                </div>
               </div>
-            </div>
-            <label className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800">
-              <span className="mb-2 block text-xs text-slate-500 dark:text-slate-400">Min powt.</span>
-              <input
-                type="number"
-                min={1}
-                max={50}
-                value={exercise.minReps}
-                onChange={(e) => updateExercise(idx, { minReps: Math.max(1, Number(e.target.value) || 1) })}
-                className="w-full bg-transparent text-lg font-semibold text-slate-900 outline-none dark:text-white"
-              />
-            </label>
-            <label className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800">
-              <span className="mb-2 block text-xs text-slate-500 dark:text-slate-400">Max powt.</span>
-              <input
-                type="number"
-                min={1}
-                max={50}
-                value={exercise.maxReps}
-                onChange={(e) => updateExercise(idx, { maxReps: Math.max(exercise.minReps, Number(e.target.value) || exercise.minReps) })}
-                className="w-full bg-transparent text-lg font-semibold text-slate-900 outline-none dark:text-white"
-              />
-            </label>
+              <label className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800">
+                <span className="mb-2 block text-xs text-slate-500 dark:text-slate-400">Min powt.</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={exercise.minReps}
+                  onChange={(e) => updateExercise(idx, { minReps: Math.max(1, Number(e.target.value) || 1) })}
+                  className="w-full bg-transparent text-lg font-semibold text-slate-900 outline-none dark:text-white"
+                />
+              </label>
+              <label className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800">
+                <span className="mb-2 block text-xs text-slate-500 dark:text-slate-400">Max powt.</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={exercise.maxReps}
+                  onChange={(e) => updateExercise(idx, { maxReps: Math.max(exercise.minReps, Number(e.target.value) || exercise.minReps) })}
+                  className="w-full bg-transparent text-lg font-semibold text-slate-900 outline-none dark:text-white"
+                />
+              </label>
             </div>
           </>
-        ) : (
+        ) : isExpanded ? (
           <div className="mt-4 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -1817,19 +1867,19 @@ function WorkoutView({
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-                {Array.from({ length: exercise.sets }).map((_, setIdx) => (
-                  <SetRow
-                    key={setIdx}
-                    exercise={exercise}
-                    setIdx={setIdx}
-                    onSetWeightChange={(innerIndex, value) => changeSetValue(idx, innerIndex, "setWeights", value)}
-                    onRepChange={(innerIndex, value) => changeSetValue(idx, innerIndex, "repsDone", value)}
-                    onDoneToggle={(innerIndex) => toggleSetDone(idx, innerIndex)}
-                    onBumpWeight={(innerIndex, diff) => bumpSetWeight(idx, innerIndex, diff)}
-                    onBumpReps={(innerIndex, diff) => bumpSetReps(idx, innerIndex, diff)}
-                  />
-                ))}
-              </div>
+              {Array.from({ length: exercise.sets }).map((_, setIdx) => (
+                <SetRow
+                  key={setIdx}
+                  exercise={exercise}
+                  setIdx={setIdx}
+                  onSetWeightChange={(innerIndex, value) => changeSetValue(idx, innerIndex, "setWeights", value)}
+                  onRepChange={(innerIndex, value) => changeSetValue(idx, innerIndex, "repsDone", value)}
+                  onDoneToggle={(innerIndex) => toggleSetDone(idx, innerIndex)}
+                  onBumpWeight={(innerIndex, diff) => bumpSetWeight(idx, innerIndex, diff)}
+                  onBumpReps={(innerIndex, diff) => bumpSetReps(idx, innerIndex, diff)}
+                />
+              ))}
+            </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-2xl bg-slate-50 p-3 text-sm dark:bg-slate-800">
@@ -1848,7 +1898,7 @@ function WorkoutView({
               </div>
             </div>
           </div>
-        )}
+        ) : null}
       </motion.div>
     );
   };
@@ -2154,9 +2204,19 @@ function StretchView() {
 }
 
 function HistoryView({ logs }) {
-  const [openDates, setOpenDates] = useState({});
+  const [openLogs, setOpenLogs] = useState({});
 
-  if (!logs.length) {
+  const sortedLogs = useMemo(
+    () => [...logs].sort((a, b) => (getSortableTimestamp(a) < getSortableTimestamp(b) ? 1 : -1)),
+    [logs]
+  );
+
+  const totalVolume = useMemo(
+    () => sortedLogs.reduce((sum, log) => sum + (Number(log.totalVolume) || 0), 0),
+    [sortedLogs]
+  );
+
+  if (!sortedLogs.length) {
     return (
       <EmptyState
         title="Brak historii treningów"
@@ -2166,77 +2226,85 @@ function HistoryView({ logs }) {
     );
   }
 
-  const grouped = [...logs].sort((a, b) => (getSortableTimestamp(a) < getSortableTimestamp(b) ? 1 : -1));
-
   return (
-    <div className="space-y-3 pb-24">
-      {grouped.map((log) => {
-        const isOpen = !!openDates[log.date + log.type];
-        return (
-          <motion.div
-            layout
-            key={`${log.date}-${log.type}`}
-            className="rounded-[32px] border border-slate-200/80 bg-white/90 p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/70"
-          >
-            <button
-              onClick={() => setOpenDates((prev) => ({ ...prev, [log.date + log.type]: !prev[log.date + log.type] }))}
-              className="flex w-full items-center justify-between gap-3 text-left"
-            >
-              <div>
-                <div className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{prettyDate(log.date)}</div>
-                <h3 className="mt-1 text-lg font-bold text-slate-900 dark:text-white">FBW {log.type}</h3>
-                <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                  {log.exercises.length} ćw. · objętość {formatKg(log.totalVolume)}
-                </div>
-              </div>
-              {isOpen ? <ChevronUp className="text-slate-500" /> : <ChevronDown className="text-slate-500" />}
-            </button>
+    <div className="space-y-4 pb-24">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatCard title="Liczba treningów" value={sortedLogs.length} helper="cała historia" />
+        <StatCard title="Objętość łącznie" value={formatKg(totalVolume)} helper="zapisane sesje" />
+        <StatCard title="Ostatni trening" value={`FBW ${sortedLogs[0]?.type || "—"}`} helper={prettyDate(sortedLogs[0]?.date || todayKey())} />
+      </div>
 
-            <AnimatePresence initial={false}>
-              {isOpen ? (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="overflow-hidden"
-                >
-                  <div className="mt-4 space-y-3">
-                    {log.exercises.map((ex, idx) => {
-                      const status = getExerciseStatus(ex);
-                      const StatusIcon = status.icon || Activity;
-                      return (
-                        <div key={`${log.date}-${log.type}-${idx}`} className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800">
-                          <div className="flex items-start justify-between gap-3">
-                            <div>
-                              <h4 className="font-semibold text-slate-900 dark:text-white">{ex.name}</h4>
-                              <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                                top set {formatKg(getTopWeight(ex))} · {ex.sets} serii · zakres {ex.minReps}-{ex.maxReps}
-                              </div>
-                            </div>
-                            <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs ${getStatusStyles(status.type)}`}>
-                              <StatusIcon size={12} /> {status.label}
-                            </span>
-                          </div>
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            {(ex.repsDone || []).map((rep, i) => (
-                              <span
-                                key={i}
-                                className="rounded-full bg-white px-3 py-1 text-sm text-slate-700 shadow-sm dark:bg-slate-900 dark:text-slate-200"
-                              >
-                                S{i + 1}: {rep || "—"} × {formatKg(ex.setWeights?.[i] || 0)}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })}
+      <div className="space-y-3">
+        {sortedLogs.map((log, index) => {
+          const logKey = log.id || `${log.date}-${log.type}-${log.updatedAt || log.createdAt || index}`;
+          const isOpen = !!openLogs[logKey];
+
+          return (
+            <motion.div
+              layout
+              key={logKey}
+              className="rounded-[32px] border border-slate-200/80 bg-white/90 p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/70"
+            >
+              <button
+                onClick={() => setOpenLogs((prev) => ({ ...prev, [logKey]: !prev[logKey] }))}
+                className="flex w-full items-center justify-between gap-3 text-left"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{prettyDate(log.date)}</div>
+                  <h3 className="mt-1 text-lg font-bold text-slate-900 dark:text-white">FBW {log.type}</h3>
+                  <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                    {log.exercises.length} ćw. · objętość {formatKg(log.totalVolume)}
                   </div>
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
-          </motion.div>
-        );
-      })}
+                </div>
+                {isOpen ? <ChevronUp className="shrink-0 text-slate-500" /> : <ChevronDown className="shrink-0 text-slate-500" />}
+              </button>
+
+              <AnimatePresence initial={false}>
+                {isOpen ? (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="mt-4 space-y-3">
+                      {log.exercises.map((ex, exIdx) => {
+                        const status = getExerciseStatus(ex);
+                        const StatusIcon = status.icon || Activity;
+                        return (
+                          <div key={`${logKey}-${ex.id || exIdx}`} className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <h4 className="font-semibold text-slate-900 dark:text-white">{ex.name}</h4>
+                                <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                                  top set {formatKg(getTopWeight(ex))} · {ex.sets} serii · zakres {ex.minReps}-{ex.maxReps}
+                                </div>
+                              </div>
+                              <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs ${getStatusStyles(status.type)}`}>
+                                <StatusIcon size={12} /> {status.label}
+                              </span>
+                            </div>
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              {(ex.repsDone || []).map((rep, setIdx) => (
+                                <span
+                                  key={`${logKey}-${ex.id || exIdx}-${setIdx}`}
+                                  className="rounded-full bg-white px-3 py-1 text-sm text-slate-700 shadow-sm dark:bg-slate-900 dark:text-slate-200"
+                                >
+                                  S{setIdx + 1}: {rep || "—"} × {formatKg(ex.setWeights?.[setIdx] || 0)}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </motion.div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -2800,11 +2868,11 @@ export default function FBWTrainerApp() {
   return (
     <div className={shellBg}>
       <div className="mx-auto flex min-h-screen w-full max-w-[430px] flex-col px-3 pb-[calc(7.5rem+env(safe-area-inset-bottom))] pt-3 sm:px-4 md:max-w-6xl lg:px-8">
-        <header className="sticky top-0 z-20 mb-4 rounded-[28px] border border-slate-200/80 bg-white/85 p-3.5 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/85 sm:rounded-[32px] sm:p-4">
+        <header className="mb-3 rounded-[24px] border border-slate-200/80 bg-white/90 px-3 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900/85 sm:rounded-[28px] sm:px-4">
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="text-xs uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">FBW ABC MASS BUILDER</div>
-              <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-900 dark:text-white">Trener siłowy</h1>
+              <h1 className="mt-1 text-xl font-black tracking-tight text-slate-900 dark:text-white">Trener siłowy</h1>
             </div>
             <button
               onClick={() => setDarkMode((v) => !v)}
