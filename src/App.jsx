@@ -1378,7 +1378,7 @@ function WorkoutView({
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [dragExerciseId, setDragExerciseId] = useState(null);
   const [dragOverExerciseId, setDragOverExerciseId] = useState(null);
-  const [expandedExerciseId, setExpandedExerciseId] = useState(null);
+  const [expandedExerciseIds, setExpandedExerciseIds] = useState(() => new Set());
 
   const selectedNames = useMemo(
     () => new Set(draftExercises.map((ex) => normalizeName(ex.name))),
@@ -1393,22 +1393,40 @@ function WorkoutView({
       dragRuntimeRef.current.cleanup();
       dragRuntimeRef.current.cleanup = null;
     }
-    if (!isEditingTemplates) {
-      setExpandedExerciseId(draftExercises[0]?.id || null);
-    } else {
-      setExpandedExerciseId(null);
+    if (isEditingTemplates) {
+      setExpandedExerciseIds(new Set());
     }
   }, [workoutType, isEditingTemplates]);
 
   useEffect(() => {
     if (isEditingTemplates) return;
-    if (!draftExercises.length) {
-      setExpandedExerciseId(null);
-      return;
+
+    const existingIds = new Set(draftExercises.map((exercise) => exercise.id));
+    setExpandedExerciseIds((prev) => new Set([...prev].filter((id) => existingIds.has(id))));
+  }, [draftExercises, isEditingTemplates]);
+
+  const toggleExerciseExpanded = (exerciseId) => {
+    const willExpand = !expandedExerciseIds.has(exerciseId);
+
+    setExpandedExerciseIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(exerciseId)) {
+        next.delete(exerciseId);
+      } else {
+        next.add(exerciseId);
+      }
+      return next;
+    });
+
+    if (willExpand) {
+      setTimeout(() => {
+        cardRefs.current[exerciseId]?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }, 120);
     }
-    if (expandedExerciseId && draftExercises.some((exercise) => exercise.id === expandedExerciseId)) return;
-    setExpandedExerciseId(draftExercises[0]?.id || null);
-  }, [draftExercises, expandedExerciseId, isEditingTemplates]);
+  };
 
   const updateExercise = (idx, patch) => {
     setDraftExercises((prev) => prev.map((ex, i) => (i === idx ? { ...ex, ...patch } : ex)));
@@ -1464,7 +1482,11 @@ function WorkoutView({
       const finished = current.done.every(Boolean);
       const nextExerciseId = next[exerciseIndex + 1]?.id;
       if (finished && nextExerciseId) {
-        setExpandedExerciseId(nextExerciseId);
+        setExpandedExerciseIds((prevExpanded) => {
+          const updated = new Set(prevExpanded);
+          updated.add(nextExerciseId);
+          return updated;
+        });
         if (cardRefs.current[nextExerciseId]) {
           setTimeout(() => {
             cardRefs.current[nextExerciseId]?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1649,7 +1671,7 @@ function WorkoutView({
     const status = getExerciseStatus(exercise);
     const StatusIcon = status.icon;
     const guide = getGuideObject(exercise.name);
-    const isExpanded = isEditingTemplates ? true : expandedExerciseId === exercise.id;
+    const isExpanded = isEditingTemplates ? true : expandedExerciseIds.has(exercise.id);
 
     return (
       <motion.div
@@ -1706,7 +1728,7 @@ function WorkoutView({
               </div>
             ) : (
               <button
-                onClick={() => setExpandedExerciseId(exercise.id)}
+                onClick={() => toggleExerciseExpanded(exercise.id)}
                 className="flex w-full min-w-0 items-start gap-3 overflow-hidden text-left"
               >
                 <div className="min-w-0 flex-1">
@@ -1725,7 +1747,7 @@ function WorkoutView({
                       {status.label}
                     </span>
                     <span className="rounded-full bg-indigo-500/10 px-2.5 py-1 text-indigo-700 dark:text-indigo-300">
-                      {isExpanded ? "Rozwinięte" : "Kliknij, aby rozwinąć"}
+                      {isExpanded ? "Zwiń" : "Rozwiń"}
                     </span>
                   </div>
                 </div>
@@ -2943,10 +2965,10 @@ export default function FBWTrainerApp() {
         </main>
 
         <nav
-          className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200/80 bg-white/95 px-3 py-2.5 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95"
-          style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
+          className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200/80 bg-white/95 px-2 py-1.5 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95"
+          style={{ paddingBottom: "calc(0.25rem + env(safe-area-inset-bottom))" }}
         >
-          <div className="mx-auto flex max-w-[430px] gap-2 overflow-x-auto pb-1.5 snap-x snap-mandatory md:max-w-6xl">
+          <div className="mx-auto flex max-w-[430px] gap-1 overflow-x-auto snap-x snap-mandatory md:max-w-6xl md:gap-2">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const active = tab.id === activeTab;
@@ -2954,12 +2976,12 @@ export default function FBWTrainerApp() {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex min-w-[76px] snap-center flex-col items-center justify-center rounded-2xl px-2.5 py-2.5 text-[10px] font-semibold transition active:scale-95 ${
+                  className={`flex min-w-[68px] snap-center flex-col items-center justify-center rounded-2xl px-2 py-2 text-[9px] font-semibold transition active:scale-95 sm:min-w-[72px] sm:text-[10px] ${
                     active ? "bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900" : "text-slate-500 dark:text-slate-400"
                   }`}
                 >
-                  <Icon size={16} />
-                  <span className="mt-1">{tab.label}</span>
+                  <Icon size={15} />
+                  <span className="mt-0.5 leading-none">{tab.label}</span>
                 </button>
               );
             })}
