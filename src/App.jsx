@@ -1010,7 +1010,7 @@ function ExerciseLibraryTab({ selectedNames, planNames, onPickCurrent, onPickPla
                     className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900"
                   >
                     <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 max-w-full flex-1">
                         <div className="flex items-start gap-2">
                           <div className="min-w-0 flex-1 font-medium text-slate-900 dark:text-white">{name}</div>
                           <button
@@ -1278,7 +1278,7 @@ function WeightView({ latestWeightEntry, latestTodayWeightEntry, weightLogs, bod
                       {entry.createdAt || entry.updatedAt ? new Date(entry.updatedAt || entry.createdAt).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" }) : ""}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <span className="font-semibold text-slate-900 dark:text-white">{formatKg(entry.weight)}</span>
                     <button
                       onClick={() => deleteWeightEntry(entry.id)}
@@ -1311,7 +1311,7 @@ function SetRow({ exercise, setIdx, onSetWeightChange, onRepChange, onDoneToggle
   return (
     <motion.div
       layout
-      className={`min-w-0 rounded-[24px] border p-3 transition-colors ${progressMeta.card}`}
+      className={`min-w-0 max-w-full overflow-hidden rounded-[24px] border p-3 transition-colors ${progressMeta.card}`}
     >
       <div className="flex items-center justify-between gap-2">
         <div className="text-sm font-semibold text-slate-800 dark:text-white">Seria {setIdx + 1}</div>
@@ -1320,7 +1320,7 @@ function SetRow({ exercise, setIdx, onSetWeightChange, onRepChange, onDoneToggle
         </span>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-2.5">
+      <div className="mt-3 grid grid-cols-1 gap-2.5 min-[390px]:grid-cols-2">
         <div className="rounded-2xl bg-white/70 p-2.5 dark:bg-slate-900/60">
           <div className="mb-2 text-center text-[11px] font-medium text-slate-600 dark:text-slate-300">Ciężar</div>
           <div className="grid grid-cols-[34px,1fr,34px] items-center gap-1.5">
@@ -1671,7 +1671,7 @@ function WorkoutView({
         }`}
       >
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 max-w-full flex-1">
             {isEditingTemplates ? (
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
@@ -1707,11 +1707,11 @@ function WorkoutView({
             ) : (
               <button
                 onClick={() => setExpandedExerciseId(exercise.id)}
-                className="flex w-full items-start gap-3 text-left"
+                className="flex w-full min-w-0 items-start gap-3 overflow-hidden text-left"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <h3 className="truncate text-lg font-bold tracking-tight text-slate-900 dark:text-white">{exercise.name}</h3>
+                    <h3 className="min-w-0 break-words text-lg font-bold tracking-tight text-slate-900 dark:text-white">{exercise.name}</h3>
                     <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                       {exercise.sets} serii
                     </span>
@@ -1866,7 +1866,7 @@ function WorkoutView({
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2">
               {Array.from({ length: exercise.sets }).map((_, setIdx) => (
                 <SetRow
                   key={setIdx}
@@ -1881,7 +1881,7 @@ function WorkoutView({
               ))}
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2">
               <div className="rounded-2xl bg-slate-50 p-3 text-sm dark:bg-slate-800">
                 <div className="text-xs text-slate-500 dark:text-slate-400">Objętość ćwiczenia</div>
                 <div className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">{formatKg(calculateVolume(exercise))}</div>
@@ -1992,7 +1992,7 @@ function WorkoutView({
 
           {!isEditingTemplates ? (
             <div className="mt-4 rounded-[28px] border border-slate-200/80 bg-slate-50/90 p-3 shadow-sm dark:border-slate-800 dark:bg-slate-950/60">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2">
                 <button
                   onClick={() => saveWorkout("new")}
                   className="inline-flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-4 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 active:scale-[0.99]"
@@ -2866,8 +2866,8 @@ export default function FBWTrainerApp() {
   const shellBg = darkMode ? "dark min-h-screen bg-slate-950 text-slate-50" : "min-h-screen bg-slate-100 text-slate-900";
 
   return (
-    <div className={shellBg}>
-      <div className="mx-auto flex min-h-screen w-full max-w-[430px] flex-col px-3 pb-[calc(7.5rem+env(safe-area-inset-bottom))] pt-3 sm:px-4 md:max-w-6xl lg:px-8">
+    <div className={`${shellBg} overflow-x-hidden`}>
+      <div className="mx-auto flex min-h-screen w-full max-w-[430px] min-w-0 flex-col overflow-x-hidden px-3 pb-[calc(7.5rem+env(safe-area-inset-bottom))] pt-3 sm:px-4 md:max-w-6xl lg:px-8">
         <header className="mb-3 rounded-[24px] border border-slate-200/80 bg-white/90 px-3 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900/85 sm:rounded-[28px] sm:px-4">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -2884,7 +2884,7 @@ export default function FBWTrainerApp() {
           </div>
         </header>
 
-        <main className="flex-1">
+        <main className="min-w-0 flex-1 overflow-x-hidden">
           {activeTab === "workout" ? (
             <WorkoutView
               workoutType={workoutType}
